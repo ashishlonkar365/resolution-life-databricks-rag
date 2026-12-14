@@ -11,18 +11,17 @@
 
 # COMMAND ----------
 
-# Create Medallion Architecture Schemas
-spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG_NAME}.landing COMMENT 'Raw unstructured life insurance documents'")
-spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG_NAME}.bronze  COMMENT 'Raw ingested binary files with metadata'")
-spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG_NAME}.silver  COMMENT 'Parsed text and PII-masked policy records'")
-spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG_NAME}.gold    COMMENT 'Chunked documents ready for Vector Search'")
+# Create Environment-Isolated Medallion Schemas
+spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG_NAME}.{LANDING_SCHEMA} COMMENT '[{ENV.upper()}] Raw unstructured life insurance documents'")
+spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG_NAME}.{BRONZE_SCHEMA}  COMMENT '[{ENV.upper()}] Raw ingested binary files with metadata'")
+spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG_NAME}.{SILVER_SCHEMA}  COMMENT '[{ENV.upper()}] Parsed text and PII-masked policy records'")
+spark.sql(f"CREATE SCHEMA IF NOT EXISTS {CATALOG_NAME}.{GOLD_SCHEMA}    COMMENT '[{ENV.upper()}] Chunked documents & vectors for RAG'")
 
-# Create Managed Volumes for files and streaming checkpoints
-spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOG_NAME}.landing.raw_pdfs")
-spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOG_NAME}.bronze.checkpoints")
+# Create Isolated Managed Volumes for files and streaming checkpoints
+spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOG_NAME}.{LANDING_SCHEMA}.raw_pdfs")
+spark.sql(f"CREATE VOLUME IF NOT EXISTS {CATALOG_NAME}.{BRONZE_SCHEMA}.checkpoints")
 
-print(f"Schemas and volumes verified in catalog: {CATALOG_NAME}")
-
+print(f"[{ENV.upper()}] Schemas and volumes verified in catalog: {CATALOG_NAME}")
 
 # COMMAND ----------
 
