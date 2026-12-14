@@ -1,0 +1,88 @@
+bundle:
+  name: resolution_life_rag_pipeline
+
+variables:
+  catalog_name:
+    description: Target Unity Catalog name
+    default: workspace
+  env:
+    description: Deployment environment
+    default: dev
+
+resources:
+  jobs:
+    resolution_life_unstructured_rag_job:
+      name: "[${var.env}] Resolution Life - PDF to RAG Pipeline"
+      
+      # Run daily at 6:00 AM IST (Paused by default in dev)
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: "Asia/Kolkata"
+        pause_status: PAUSED
+
+      tasks:
+        - task_key: bronze_autoloader_ingestion
+          notebook_task:
+            notebook_path: ./pipelines/02_bronze_autoloader
+            base_parameters:
+              catalog_name: ${var.catalog_name}
+              env: ${var.env}
+
+        - task_key: silver_pdf_parser
+          depends_on:
+            - task_key: bronze_autoloader_ingestion
+          notebook_task:
+            notebook_path: ./pipelines/03_silver_pdf_parser
+            base_parameters:
+              catalog_name: ${var.catalog_name}
+              env: ${var.env}
+
+        - task_key: silver_pii_masking
+          depends_on:
+            - task_key: silver_pdf_parser
+          notebook_task:
+            notebook_path: ./pipelines/04_silver_pii_masking
+            base_parameters:
+              catalog_name: ${var.catalog_name}
+              env: ${var.env}
+
+        - task_key: gold_semantic_chunking
+          depends_on:
+            - task_key: silver_pii_masking
+          notebook_task:
+            notebook_path: ./pipelines/05_gold_chunking
+            base_parameters:
+              catalog_name: ${var.catalog_name}
+              env: ${var.env}
+
+        - task_key: gold_vector_embeddings
+          depends_on:
+            - task_key: gold_semantic_chunking
+          notebook_task:
+            notebook_path: ./pipelines/06_gold_vector_index
+            base_parameters:
+              catalog_name: ${var.catalog_name}
+              env: ${var.env}
+
+        - task_key: rag_evaluation_quality_gate
+          depends_on:
+            - task_key: gold_vector_embeddings
+          notebook_task:
+            notebook_path: ./rag_app/08_rag_evaluation_audit
+            base_parameters:
+              catalog_name: ${var.catalog_name}
+              env: ${var.env}
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalog_name: workspace
+      env: dev
+
+  prod:
+    mode: production
+    variables:
+      catalog_name: resolution_life_prod
+      env: prod
